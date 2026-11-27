@@ -3,7 +3,9 @@
 // bundled snapshot of the verified dataset (read-only public demo).
 import { demoRequest } from './demo';
 
-export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === '1';
+export const DEMO_MODE =
+  (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_DEMO_MODE === '1' ||
+  (globalThis as Record<string, unknown>).__TRUTHSCAN_DEMO__ === true;
 
 export type Json = Record<string, unknown>;
 

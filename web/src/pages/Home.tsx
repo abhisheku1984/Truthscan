@@ -27,7 +27,7 @@ type Category = {
 };
 
 type Coverage = {
-  summary: { products: { verified: number; target: number }; medicines: { verified: number; target: number }; cosmetics: { verified: number; target: number }; supplements: { verified: number; target: number } };
+  categories: { slug: string; name: string; n: number; target: number; pct_of_target: number }[];
 };
 
 type Flagged = {
@@ -239,25 +239,18 @@ export function HomePage() {
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
-              {coverage
-                ? ([
-                    ['Food & Beverage', coverage.summary.products],
-                    ['Medicines', coverage.summary.medicines],
-                    ['Cosmetics', coverage.summary.cosmetics],
-                    ['Supplements', coverage.summary.supplements],
-                  ] as const).map(([label, s]) => (
-                    <div key={label} className="rounded-2xl border border-line bg-white px-6 py-6">
-                      <p className="stat-num">
-                        {s.verified}
-                        <span className="text-lg text-ink-600">/{s.target}</span>
-                      </p>
-                      <p className="mt-1 text-sm font-semibold text-ink-800">{label}</p>
-                      <div className="mt-3 h-1.5 w-full rounded-full bg-verify-100">
-                        <div className="h-1.5 rounded-full bg-verify-500" style={{ width: `${Math.round((s.verified / s.target) * 100)}%` }} />
-                      </div>
-                    </div>
-                  ))
-                : null}
+              {coverage?.categories?.map((s) => (
+                <div key={s.slug} className="rounded-2xl border border-line bg-white px-6 py-6">
+                  <p className="stat-num">
+                    {s.n}
+                    <span className="text-lg text-ink-600">/{s.target}</span>
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-ink-800">{s.name}</p>
+                  <div className="mt-3 h-1.5 w-full rounded-full bg-verify-100">
+                    <div className="h-1.5 rounded-full bg-verify-500" style={{ width: `${Math.max(2, s.pct_of_target)}%` }} />
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
