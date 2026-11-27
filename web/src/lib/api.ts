@@ -1,7 +1,16 @@
 // TruthScan API client — same-origin in production, Vite proxy in dev.
+// When built with VITE_DEMO_MODE=1 (GitHub Pages), calls are served by a
+// bundled snapshot of the verified dataset (read-only public demo).
+import { demoRequest } from './demo';
+
+export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === '1';
+
 export type Json = Record<string, unknown>;
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  if (DEMO_MODE) {
+    return demoRequest<T>(path, options);
+  }
   const res = await fetch(`/api${path}`, {
     headers: { 'content-type': 'application/json', ...(options.headers ?? {}) },
     credentials: 'include',

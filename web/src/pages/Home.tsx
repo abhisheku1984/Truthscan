@@ -1,326 +1,287 @@
-import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
-  ArrowRight, BookOpenCheck, Camera, CheckCircle2, ChevronRight, ClipboardCheck, FileSearch,
-  FlaskConical, Globe2, Leaf, Pill, ScanLine, Scale, ShieldCheck, Sparkles, Utensils, Upload, Users,
+  AlertOctagon,
+  ArrowRight,
+  Barcode,
+  Camera,
+  ChevronRight,
+  FileSearch,
+  FlaskConical,
+  Globe2,
+  Scale,
+  Search,
+  ShieldCheck,
+  Siren,
+  Sparkles,
 } from 'lucide-react';
 import { SearchBar } from '../components/SearchBar';
-import { api } from '../lib/api';
+import { api, DEMO_MODE } from '../lib/api';
 
-const categories = [
-  { slug: 'food', name: 'Food & Beverages', icon: Utensils, tint: 'bg-verify-50 text-verify-700', desc: 'Packaged foods, snacks, staples, dairy & drinks.' },
-  { slug: 'medicine', name: 'Medicines', icon: Pill, tint: 'bg-saffron-50 text-saffron-700', desc: 'OTC & prescription medicines and actives.' },
-  { slug: 'cosmetics', name: 'Cosmetics & Care', icon: Sparkles, tint: 'bg-violet-50 text-violet-700', desc: 'Skin, hair, colour & personal hygiene.' },
-  { slug: 'supplements', name: 'Supplements', icon: Leaf, tint: 'bg-emerald-50 text-emerald-700', desc: 'Vitamins, nutraceuticals & botanicals.' },
-];
+type Category = {
+  slug: string;
+  name: string;
+  description: string;
+  product_count: number;
+  icon: string;
+};
 
-const steps = [
-  { icon: ScanLine, title: 'Search or scan', desc: 'Type a product, brand or ingredient — or scan the barcode on the pack with your camera.' },
-  { icon: FileSearch, title: 'Get the intelligence report', desc: 'Identity, ingredients, regulatory actions by country, evidence dates and product-match confidence — one page.' },
-  { icon: ShieldCheck, title: 'See what is known — and unknown', desc: 'Every claim carries its source. Missing evidence is stated as missing, never dressed up as a verdict.' },
-];
+type Coverage = {
+  summary: { products: { verified: number; target: number }; medicines: { verified: number; target: number }; cosmetics: { verified: number; target: number }; supplements: { verified: number; target: number } };
+};
+
+type Flagged = {
+  counts: { total_actions: number; current: number; historic: number; products_ever_flagged: number };
+  actions: { id: number; title: string; action_type: string; regulator: string; jurisdiction: string; published_date: string | null; is_current: boolean }[];
+};
 
 export function HomePage() {
-  const [coverage, setCoverage] = useState<{ products_with_verified_barcode: number; evidence_records: number; regulatory_actions: number; sources_registered: number } | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [coverage, setCoverage] = useState<Coverage | null>(null);
+  const [flagged, setFlagged] = useState<Flagged | null>(null);
 
   useEffect(() => {
-    api.get<typeof coverage extends null ? never : NonNullable<typeof coverage>>('/coverage')
-      .then(setCoverage as never)
-      .catch(() => undefined);
+    api.get<Category[]>('/categories').then(setCategories).catch(() => undefined);
+    api.get<Coverage>('/coverage').then(setCoverage).catch(() => undefined);
+    api.get<Flagged>('/flagged').then(setFlagged).catch(() => undefined);
   }, []);
 
   return (
     <div>
-      {/* ── HERO ─────────────────────────────────────────────── */}
-      <section className="hero-mesh relative overflow-hidden">
-        <div className="absolute inset-0 grid-fade" aria-hidden />
-        <div className="container-x relative pb-20 pt-16 sm:pb-24 sm:pt-20">
+      {/* ===== PUNCHY DARK HERO ===== */}
+      <section className="hero-punch relative overflow-hidden">
+        <div className="grid-fade-dark absolute inset-0" aria-hidden />
+        <div className="container-x relative pt-16 pb-20 sm:pt-20">
           <div className="mx-auto max-w-3xl text-center animate-rise">
-            <span className="chip mx-auto bg-white/70 text-verify-800 ring-1 ring-verify-200">
-              <ShieldCheck className="h-3.5 w-3.5" /> India-first · Evidence-backed · No safety scores, ever
+            <span className="chip bg-white/10 text-saffron-200 ring-1 ring-white/15 backdrop-blur">
+              <Sparkles className="h-3.5 w-3.5" /> India-first product safety intelligence
+              {DEMO_MODE && <span className="ml-1 rounded-full bg-saffron-500/25 px-2 py-0.5 text-[10px] font-bold text-saffron-200">DEMO</span>}
             </span>
-            <h1 className="mt-6 text-balance font-display text-4xl font-extrabold leading-[1.06] tracking-tight text-ink-950 sm:text-6xl">
-              Know What You Use.<br />
-              <span className="bg-gradient-to-r from-verify-600 via-verify-500 to-saffron-500 bg-clip-text text-transparent">
+            <h1 className="mt-6 text-balance font-display text-5xl font-extrabold leading-[1.03] tracking-tight text-white sm:text-6xl lg:text-[4.4rem]">
+              Know What You Use.
+              <br />
+              <span className="bg-gradient-to-r from-verify-300 via-emerald-300 to-saffron-300 bg-clip-text text-transparent">
                 Know What You Consume.
               </span>
             </h1>
-            <p className="prose-ts mx-auto mt-5 max-w-2xl text-base sm:text-lg">
-              TruthScan turns official regulatory records into clear, honest product intelligence — for food,
-              medicines, cosmetics and supplements. Every finding is dated, scoped to its jurisdiction, and
-              traceable to the original source.
+            <p className="prose-ts mx-auto mt-6 max-w-2xl text-lg text-verify-100/85">
+              Search any product — food, medicine, cosmetic or supplement — and get a dated, source-linked
+              intelligence report. No fear. No hype. Just evidence.
             </p>
-          </div>
 
-          <div className="mx-auto mt-9 max-w-2xl animate-rise">
-            <SearchBar large />
-            <p className="mt-3 text-center text-xs text-ink-600">
-              Try: <Link className="link-ts" to="/search?q=maggi">maggi</Link> ·{' '}
-              <Link className="link-ts" to="/search?q=ranitidine">ranitidine</Link> ·{' '}
-              <Link className="link-ts" to="/search?q=parle">parle</Link> ·{' '}
-              <Link className="link-ts" to="/ingredient/aspartame">aspartame</Link>
-            </p>
-          </div>
+            {/* search with glow */}
+            <div className="mx-auto mt-9 max-w-2xl glow-ring rounded-full">
+              <SearchBar large />
+            </div>
 
-          <div className="mx-auto mt-12 grid max-w-3xl grid-cols-2 gap-4 sm:grid-cols-4">
-            {categories.map((c) => (
-              <Link
-                key={c.slug}
-                to={`/search?category=${c.slug}`}
-                className="group card px-4 py-5 text-center transition hover:-translate-y-1 hover:shadow-lift"
-              >
-                <span className={`mx-auto flex h-11 w-11 items-center justify-center rounded-2xl ${c.tint}`}>
-                  <c.icon className="h-5 w-5" />
-                </span>
-                <h3 className="mt-3 font-display text-sm font-bold text-ink-900">{c.name}</h3>
-                <p className="mt-1 text-[11px] leading-snug text-ink-600">{c.desc}</p>
-                <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-verify-700 opacity-0 transition group-hover:opacity-100">
-                  Explore <ChevronRight className="h-3 w-3" />
-                </span>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-sm">
+              <Link to="/scan" className="btn border border-white/15 bg-white/10 px-5 py-2.5 text-white hover:bg-white/15 transition">
+                <Barcode className="h-4 w-4" /> Scan a barcode
               </Link>
+              <Link to="/upload" className="btn border border-white/15 bg-white/10 px-5 py-2.5 text-white hover:bg-white/15 transition">
+                <Camera className="h-4 w-4" /> Read a label (photo)
+              </Link>
+              <Link to="/banned" className="btn px-5 py-2.5 text-white btn-saffron">
+                <Siren className="h-4 w-4" /> Banned &amp; alerts
+              </Link>
+            </div>
+          </div>
+
+          {/* trust stats strip */}
+          <div className="mx-auto mt-14 grid max-w-4xl grid-cols-2 gap-4 sm:grid-cols-4">
+            {[
+              ['Barcode → report', '2 sec', 'per product'],
+              ['Regulatory actions', String(flagged?.counts.total_actions ?? '—'), 'dated &amp; sourced'],
+              ['Free', '₹0', 'always'],
+              ['Safety scores', 'None', 'we never rate'],
+            ].map(([label, value, sub]) => (
+              <div key={String(label)} className="rounded-2xl border border-white/10 bg-white/[0.06] px-5 py-5 text-center">
+                <p className="font-display text-3xl font-extrabold text-white">{value}</p>
+                <p className="mt-1 text-sm font-semibold text-verify-100/85">{label}</p>
+                <p className="text-[11px] text-verify-100/50">{sub}</p>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ── HOW IT WORKS ─────────────────────────────────────── */}
+      {/* ===== BANNED STRIP ===== */}
+      {flagged && (
+        <section className="relative z-10 -mt-10">
+          <div className="container-x">
+            <div className="card overflow-hidden border-status-ban/25 shadow-lift">
+              <div className="flex flex-wrap items-center gap-3 border-b border-status-ban/15 bg-gradient-to-r from-status-ban/10 via-status-quality/5 to-transparent px-7 py-4">
+                <AlertOctagon className="h-5 w-5 text-status-ban" />
+                <h2 className="font-display text-lg font-bold">Banned, recalled or withdrawn — at any time</h2>
+                <Link to="/banned" className="btn ml-auto bg-status-ban px-5 py-2 text-sm text-white hover:brightness-110">
+                  View all {flagged.counts.total_actions} actions <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+              <div className="grid gap-px bg-line sm:grid-cols-3">
+                {flagged.actions.slice(0, 3).map((a) => (
+                  <Link key={a.id} to="/banned" className="group bg-white px-7 py-5 transition hover:bg-status-ban/[0.04]">
+                    <div className="flex items-center gap-2">
+                      <span className={`chip ${a.is_current ? 'bg-status-ban/10 text-status-ban' : 'bg-ink-900/5 text-ink-600'}`}>
+                        {a.is_current ? 'In force' : 'Historic'}
+                      </span>
+                      <span className="text-[11px] font-semibold text-ink-600">{a.jurisdiction} · {a.published_date ?? '—'}</span>
+                    </div>
+                    <p className="mt-2.5 line-clamp-2 text-sm font-semibold leading-snug text-ink-900 group-hover:text-status-ban transition">
+                      {a.title}
+                    </p>
+                    <p className="mt-1 text-xs text-ink-600">{a.regulator}</p>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* ===== FEATURES ===== */}
       <section className="container-x py-20">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-verify-700">How TruthScan works</p>
-          <h2 className="mt-3 text-balance font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Three steps to an honest answer
+        <div className="max-w-2xl">
+          <h2 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
+            Product intelligence, built like a dossier
           </h2>
+          <p className="prose-ts mt-3">
+            Every TruthScan report is structured evidence — identity, label, regulatory history, sources and
+            explicit limits — never vibes, never verdicts.
+          </p>
         </div>
-        <div className="mt-12 grid gap-6 md:grid-cols-3">
-          {steps.map((s, i) => (
-            <div key={s.title} className="card relative px-7 py-8">
-              <span className="absolute right-6 top-6 font-display text-5xl font-extrabold text-verify-100">0{i + 1}</span>
-              <s.icon className="h-8 w-8 text-verify-600" />
-              <h3 className="mt-4 font-display text-lg font-bold">{s.title}</h3>
-              <p className="prose-ts mt-2">{s.desc}</p>
-            </div>
-          ))}
-        </div>
-      </section>
 
-      {/* ── SAMPLE REPORT ────────────────────────────────────── */}
-      <section className="hero-dark py-20 text-white">
-        <div className="container-x grid items-center gap-12 lg:grid-cols-2">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-verify-300">Signature report</p>
-            <h2 className="mt-3 text-balance font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
-              One product. Every country. Full evidence trail.
-            </h2>
-            <p className="prose-ts mt-4 max-w-xl text-verify-100/80">
-              The Product Intelligence Report separates what a regulator did in India from what happened abroad,
-              distinguishes product-level from batch-level findings, and shows exactly how complete the data is —
-              so you can see the shape of what is known before trusting any part of it.
-            </p>
-            <ul className="mt-6 space-y-3">
-              {[
-                'Country-wise actions — a US withdrawal is never shown as an Indian ban',
-                'Ingredient-level evidence with original source documents and dates',
-                'Data completeness score with an itemised breakdown',
-                'Explicit limitations, including "insufficient verified information" states',
-              ].map((t) => (
-                <li key={t} className="flex items-start gap-2.5 text-[15px] text-verify-100/90">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-verify-400" /> {t}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link to="/product/zantac" className="btn-primary px-6 py-3 text-sm">
-                View a real report (Zantac) <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link to="/product/maggi-2-minute-noodles" className="btn bg-white/10 px-6 py-3 text-sm text-white ring-1 ring-white/20 hover:bg-white/15">
-                Maggi report
-              </Link>
-            </div>
-          </div>
-
-          {/* mini report mock */}
-          <div className="rounded-3xl bg-white/[0.06] p-2 ring-1 ring-white/15">
-            <div className="rounded-[1.35rem] bg-white p-6 text-ink-900 shadow-lift">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-ink-600">Product intelligence report</p>
-                  <h3 className="mt-1 font-display text-xl font-extrabold">Zantac (ranitidine)</h3>
-                  <p className="text-sm text-ink-600">GlaxoSmithKline · Medicines</p>
-                </div>
-                <span className="chip bg-status-withdrawal/10 text-status-withdrawal ring-1 ring-status-withdrawal/25">Withdrawn · US</span>
-              </div>
-              <div className="mt-5 grid grid-cols-3 gap-3">
-                {[
-                  ['Data completeness', '60%'],
-                  ['Findings (product)', '1'],
-                  ['Ingredient alerts', '3'],
-                ].map(([k, v]) => (
-                  <div key={k} className="rounded-xl bg-surface px-3.5 py-3">
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-600">{k}</p>
-                    <p className="mt-1 font-display text-lg font-bold">{v}</p>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-4 space-y-2">
-                {[
-                  ['IN', 'India — ranitidine is NOT banned; CDSCO testing in force', 'bg-saffron-50 text-saffron-700'],
-                  ['US', 'FDA requested removal of all products (Apr 2020)', 'bg-verify-50 text-verify-700'],
-                  ['EU', 'EMA NDMA limits; national suspensions vary', 'bg-verify-50 text-verify-700'],
-                ].map(([code, text, cls]) => (
-                  <div key={code} className="flex items-center gap-3 rounded-xl border border-line px-3.5 py-2.5">
-                    <span className={`chip ${cls}`}>{code}</span>
-                    <p className="text-xs leading-snug text-ink-800">{text}</p>
-                  </div>
-                ))}
-              </div>
-              <p className="mt-4 rounded-xl bg-status-safety/5 px-3.5 py-2.5 text-[11px] leading-relaxed text-status-safety">
-                <strong>Limitation:</strong> A missing alert is not proof of safety. Consult a doctor or pharmacist before
-                changing any medicine.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── EVIDENCE TRANSPARENCY ────────────────────────────── */}
-      <section className="container-x py-20">
-        <div className="grid gap-10 lg:grid-cols-2">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-verify-700">Evidence transparency</p>
-            <h2 className="mt-3 text-balance font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
-              If we cannot verify it, we do not publish it.
-            </h2>
-            <p className="prose-ts mt-4 max-w-xl">
-              Consumer apps love single scores. Regulators do not issue them — and we will not invent one. TruthScan
-              shows the underlying facts: what was done, by whom, where, when, to what scope, and on what evidence.
-            </p>
-            <div className="mt-6 space-y-4">
-              {[
-                { icon: Scale, title: 'Banned ≠ Restricted ≠ Recalled', desc: 'We keep action types distinct — and a recall of one batch is never a recall of the product line.' },
-                { icon: Globe2, title: 'Jurisdiction-first', desc: 'A foreign restriction is not an Indian restriction. Every finding carries its flag.' },
-                { icon: ClipboardCheck, title: 'Verified before published', desc: 'Submissions enter a review queue; reviewers attach sources before anything goes live.' },
-                { icon: FlaskConical, title: 'Research kept out of the safety path', desc: 'Quantum Lab experiments are feature-flagged and can never alter a finding.' },
-              ].map((f) => (
-                <div key={f.title} className="flex gap-4">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-verify-50 text-verify-700">
-                    <f.icon className="h-5 w-5" />
-                  </span>
-                  <div>
-                    <h3 className="font-display text-[15px] font-bold">{f.title}</h3>
-                    <p className="prose-ts text-sm">{f.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="card p-8">
-            <h3 className="font-display text-lg font-bold">Coverage at a glance</h3>
-            <p className="prose-ts mt-1 text-sm">
-              Honest numbers, updated as we verify. Pilot targets are goals — not claims.
-            </p>
-            <div className="mt-6 grid grid-cols-2 gap-4">
-              {[
-                ['Verified products', coverage ? String(73) : '…', 'across 4 categories'],
-                ['Regulatory actions', coverage?.regulatory_actions ? String(coverage.regulatory_actions) : '…', 'dated & sourced'],
-                ['Evidence records', coverage?.evidence_records ? String(coverage.evidence_records) : '…', 'each with a citation'],
-                ['Registered sources', coverage?.sources_registered ? String(coverage.sources_registered) : '…', 'official registers & APIs'],
-              ].map(([k, v, sub]) => (
-                <div key={k} className="rounded-2xl bg-surface px-5 py-5">
-                  <p className="stat-num">{v}</p>
-                  <p className="mt-1 text-sm font-semibold text-ink-800">{k}</p>
-                  <p className="text-xs text-ink-600">{sub}</p>
-                </div>
-              ))}
-            </div>
-            <Link to="/coverage" className="btn-ghost mt-6 w-full py-3 text-sm">
-              See full coverage &amp; gaps <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ── METHODOLOGY TEASER ───────────────────────────────── */}
-      <section className="container-x pb-20">
-        <div className="card relative overflow-hidden px-8 py-12 sm:px-12">
-          <div className="absolute inset-0 hero-mesh opacity-70" aria-hidden />
-          <div className="relative grid items-center gap-8 lg:grid-cols-[1.5fr_1fr]">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-verify-700">Methodology</p>
-              <h2 className="mt-3 text-balance font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
-                Built like a regulatory research desk, not a rating app
-              </h2>
-              <p className="prose-ts mt-3 max-w-2xl">
-                Source register → evidence records → scoped regulatory actions → product reports. Duplicates are
-                grouped by event, statuses are modelled explicitly (active / proposed / superseded / resolved), and
-                medicine content is restricted to verified facts with a standing referral to doctors and pharmacists.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Link to="/methodology" className="btn-dark px-6 py-3 text-sm">
-                  <BookOpenCheck className="h-4 w-4" /> Read the methodology
-                </Link>
-                <Link to="/sources" className="btn-ghost px-6 py-3 text-sm">
-                  Open the source register
-                </Link>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                { icon: Users, label: 'Reviewer workflow', sub: 'Queue · assign · approve' },
-                { icon: Camera, label: 'Barcode scanning', sub: 'Camera + manual fallback' },
-                { icon: Upload, label: 'Label OCR', sub: 'Extracted ≠ verified' },
-                { icon: FlaskConical, label: 'Quantum Lab', sub: 'Simulated · isolated' },
-              ].map((t) => (
-                <div key={t.label} className="rounded-2xl bg-white px-4 py-4 text-center shadow-card">
-                  <t.icon className="mx-auto h-5 w-5 text-verify-600" />
-                  <p className="mt-2 text-xs font-bold text-ink-900">{t.label}</p>
-                  <p className="text-[10px] text-ink-600">{t.sub}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── FAQ ──────────────────────────────────────────────── */}
-      <section className="container-x pb-24">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-verify-700">FAQ</p>
-          <h2 className="mt-3 font-display text-3xl font-extrabold tracking-tight">Straight answers</h2>
-        </div>
-        <div className="mx-auto mt-10 max-w-3xl space-y-4">
+        <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
-              q: 'Does TruthScan give products a safety score?',
-              a: 'No. No regulator issues a universal safety score, so we do not invent one. We show verified actions (bans, recalls, restrictions, advisories) with their scope, jurisdiction and dates — and we say plainly when there is not enough verified information.',
+              icon: FileSearch,
+              title: 'Intelligence Report',
+              desc: 'Identity, variant, barcode, label claims and every dated regulatory action — scoped and sourced.',
+              to: '/product/maggi-2-minute-noodles-classic',
             },
             {
-              q: 'A product has no warnings here. Does that mean it is safe?',
-              a: 'No. It means our registered sources contain no verified finding about it as of the date shown. Absence of an alert is not proof of safety — that limitation is printed on every report.',
+              icon: Scale,
+              title: 'Side-by-side compare',
+              desc: 'Compare label claims and regulatory timelines. Missing data stays missing — we never fill gaps with guesses.',
+              to: '/compare',
             },
             {
-              q: 'Why does an Indian product show warnings from another country?',
-              a: 'Because regulatory status differs by jurisdiction. We show each action under its own flag (for example, ranitidine was withdrawn in the US but is not banned in India) so you can see the real picture instead of a misleading single verdict.',
+              icon: Camera,
+              title: 'Scan & Read',
+              desc: 'Scan a barcode or photograph a label — OCR extracts text you can review and correct before searching.',
+              to: '/scan',
             },
             {
-              q: 'Can I rely on this for my medicines?',
-              a: 'TruthScan displays verified regulatory information only. It never diagnoses, prescribes, or advises starting/stopping any medicine. For medical decisions, always consult a qualified doctor or pharmacist.',
+              icon: FlaskConical,
+              title: 'Quantum Lab',
+              desc: 'A transparent experiment: real QAOA vs classical optimisers on simulated data — with full metrics.',
+              to: '/quantum',
             },
-            {
-              q: 'How do you handle user-submitted corrections?',
-              a: 'Every submission enters a verification queue. Reviewers check sources before anything is published, and all changes are audit-logged.',
-            },
-          ].map((item) => (
-            <details key={item.q} className="card group px-6 py-5">
-              <summary className="cursor-pointer list-none font-display font-bold text-ink-900 marker:hidden">
-                <span className="flex items-center justify-between gap-4">
-                  {item.q}
-                  <ChevronRight className="h-5 w-5 shrink-0 text-verify-600 transition group-open:rotate-90" />
-                </span>
-              </summary>
-              <p className="prose-ts mt-3">{item.a}</p>
-            </details>
+          ].map((f, i) => (
+            <Link
+              key={f.title}
+              to={f.to}
+              className="card group relative overflow-hidden px-7 py-8 transition hover:-translate-y-1.5 hover:shadow-lift"
+            >
+              <div className="absolute right-0 top-0 h-28 w-28 translate-x-8 -translate-y-8 rounded-full bg-verify-100 opacity-60 blur-2xl transition group-hover:bg-saffron-100" />
+              <f.icon className="h-8 w-8 text-verify-600 transition group-hover:scale-110" />
+              <h3 className="mt-5 font-display text-xl font-bold">{f.title}</h3>
+              <p className="prose-ts mt-2 text-sm">{f.desc}</p>
+              <span className="mt-5 inline-flex items-center gap-1 text-sm font-bold text-verify-700">
+                Open <ChevronRight className="h-4 w-4 transition group-hover:translate-x-1" />
+              </span>
+              <span className="absolute right-6 top-6 text-xs font-bold text-ink-600/40">0{i + 1}</span>
+            </Link>
           ))}
+        </div>
+      </section>
+
+      {/* ===== HOW IT WORKS ===== */}
+      <section className="bg-ink-900 py-20">
+        <div className="container-x">
+          <h2 className="font-display text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+            From curiosity to clarity in <span className="text-saffron-300">three steps</span>
+          </h2>
+          <div className="mt-12 grid gap-8 md:grid-cols-3">
+            {[
+              { icon: Search, title: '1 · Find', desc: 'Search by product name, brand, ingredient or barcode — exact or possible matches.' },
+              { icon: FileSearch, title: '2 · Read the report', desc: 'Dated regulatory actions, label claims, evidence strength and honest limitations.' },
+              { icon: ShieldCheck, title: '3 · Decide with context', desc: 'Save products, report corrections, and always confirm medicine decisions with a doctor.' },
+            ].map((s) => (
+              <div key={s.title} className="rounded-2xl border border-white/10 bg-white/[0.05] p-8">
+                <s.icon className="h-7 w-7 text-verify-300" />
+                <h3 className="mt-4 font-display text-xl font-bold text-white">{s.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-verify-100/75">{s.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ===== COVERAGE HONESTY ===== */}
+      <section className="container-x py-20">
+        <div className="card relative overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-br from-verify-50 to-transparent" aria-hidden />
+          <div className="relative grid gap-10 px-8 py-12 sm:px-12 lg:grid-cols-2 lg:items-center">
+            <div>
+              <span className="chip bg-verify-100 text-verify-800"><Globe2 className="h-3.5 w-3.5" /> Radical transparency</span>
+              <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight sm:text-[2.6rem]">
+                We publish what we <em className="text-verify-700 not-italic">don't</em> know, too
+              </h2>
+              <p className="prose-ts mt-4">
+                TruthScan's seed dataset is intentionally small and verified. Coverage numbers are exact and
+                current — not marketing. Where evidence is missing, the report says so.
+              </p>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <Link to="/coverage" className="btn-primary px-7 py-3.5 text-base">
+                  See exact coverage <ArrowRight className="h-4 w-4" />
+                </Link>
+                <Link to="/methodology" className="btn-ghost px-7 py-3.5 text-base">How we work</Link>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              {coverage
+                ? ([
+                    ['Food & Beverage', coverage.summary.products],
+                    ['Medicines', coverage.summary.medicines],
+                    ['Cosmetics', coverage.summary.cosmetics],
+                    ['Supplements', coverage.summary.supplements],
+                  ] as const).map(([label, s]) => (
+                    <div key={label} className="rounded-2xl border border-line bg-white px-6 py-6">
+                      <p className="stat-num">
+                        {s.verified}
+                        <span className="text-lg text-ink-600">/{s.target}</span>
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-ink-800">{label}</p>
+                      <div className="mt-3 h-1.5 w-full rounded-full bg-verify-100">
+                        <div className="h-1.5 rounded-full bg-verify-500" style={{ width: `${Math.round((s.verified / s.target) * 100)}%` }} />
+                      </div>
+                    </div>
+                  ))
+                : null}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ===== RESPONSIBILITY ===== */}
+      <section className="container-x pb-24">
+        <div className="rounded-3xl bg-gradient-to-br from-verify-600 to-verify-800 px-10 py-12 text-white sm:px-14">
+          <div className="max-w-3xl">
+            <ShieldCheck className="h-9 w-9" />
+            <h2 className="mt-5 font-display text-3xl font-extrabold leading-tight sm:text-4xl">
+              Useful for safety awareness. Never a substitute for medical advice.
+            </h2>
+            <p className="mt-4 text-lg leading-relaxed text-white/85">
+              For medicines: never stop, start or change anything based on an app. Talk to your doctor or a
+              registered pharmacist. TruthScan's job is to show you verified, dated, sourced information — the
+              decision stays with you and your clinician.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-4 text-sm text-white/75">
+              <span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" /> Evidence-traced claims</span>
+              <span className="flex items-center gap-2"><Globe2 className="h-4 w-4" /> Jurisdiction-aware</span>
+              <span className="flex items-center gap-2"><Sparkles className="h-4 w-4" /> No fear-mongering</span>
+            </div>
+          </div>
         </div>
       </section>
     </div>

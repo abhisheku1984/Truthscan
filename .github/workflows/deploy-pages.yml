@@ -1,0 +1,60 @@
+# TruthScan — GitHub Pages public demo
+#
+# Publishes the web client in DEMO mode (VITE_DEMO_MODE=1): the app runs fully
+# on the browser from a generated snapshot (web/src/demo/snapshot.json), with a
+# mocked mobile-OTP sign-in and localStorage saves. No server or secrets needed.
+#
+# One-time repo setup: Settings → Pages → Source: "GitHub Actions".
+# For private repos, Pages requires GitHub Pro/Team/Enterprise.
+
+name: Deploy TruthScan demo to GitHub Pages
+
+on:
+  push:
+    branches: [main, master, 'arena/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build web client (demo mode)
+        env:
+          VITE_DEMO_MODE: '1'
+        run: npm run build -w web
+
+      - name: Ensure 404 fallback (SPA routing)
+        run: cp web/dist/404.html web/dist/404.html 2>/dev/null || true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

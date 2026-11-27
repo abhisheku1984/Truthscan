@@ -1,6 +1,7 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './lib/auth';
 import { Layout } from './components/Layout';
+import { Logo } from './components/Logo';
 import { HomePage } from './pages/Home';
 import { SearchPage } from './pages/Search';
 import { ProductPage } from './pages/Product';
@@ -16,12 +17,31 @@ import { RegisterPage } from './pages/Register';
 import { AccountPage } from './pages/Account';
 import { AdminPage } from './pages/Admin';
 import { QuantumPage } from './pages/Quantum';
+import { BannedPage } from './pages/Banned';
 import { NotFoundPage } from './pages/NotFound';
 import type { ReactNode } from 'react';
 
+function Splash() {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-ink-950">
+      <Logo light size={48} />
+      <p className="text-sm font-medium text-verify-100/60">Checking your session…</p>
+    </div>
+  );
+}
+
+/** Sign-in gate: every app route requires a signed-in user. */
+function RequireUser({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+  if (loading) return <Splash />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  return <>{children}</>;
+}
+
 function RequireRole({ roles, children }: { roles: string[]; children: ReactNode }) {
   const { user, loading } = useAuth();
-  if (loading) return <div className="container-x py-24 text-center text-ink-600">Checking access…</div>;
+  if (loading) return <Splash />;
   if (!user) return <Navigate to="/login" replace />;
   if (!roles.includes(user.role)) return <Navigate to="/" replace />;
   return <>{children}</>;
@@ -31,7 +51,14 @@ export default function App() {
   return (
     <AuthProvider>
       <Routes>
-        <Route element={<Layout />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          element={
+            <RequireUser>
+              <Layout />
+            </RequireUser>
+          }
+        >
           <Route index element={<HomePage />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/product/:slug" element={<ProductPage />} />
@@ -39,11 +66,11 @@ export default function App() {
           <Route path="/compare" element={<ComparePage />} />
           <Route path="/scan" element={<ScanPage />} />
           <Route path="/upload" element={<UploadPage />} />
+          <Route path="/banned" element={<BannedPage />} />
           <Route path="/sources" element={<SourcesPage />} />
           <Route path="/coverage" element={<CoveragePage />} />
           <Route path="/methodology" element={<MethodologyPage />} />
           <Route path="/quantum" element={<QuantumPage />} />
-          <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/account" element={<AccountPage />} />
           <Route

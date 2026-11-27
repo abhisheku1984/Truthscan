@@ -4,7 +4,7 @@ import cookieParser from 'cookie-parser';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { get, initSchema } from './db/index.js';
+import { get, initSchema, ensureMigrations } from './db/index.js';
 import { seedAll } from './db/seed.js';
 import { authRouter } from './routes/auth.js';
 import { publicRouter } from './routes/public.js';
@@ -23,6 +23,7 @@ export function createApp() {
     const counts = seedAll();
     console.log('[truthscan] database seeded:', counts);
   }
+  ensureMigrations();
 
   const app = express();
   app.disable('x-powered-by');

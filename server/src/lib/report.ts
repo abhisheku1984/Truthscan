@@ -25,7 +25,7 @@ function actionQuery(where: string, params: unknown[]): ActionRow[] {
     ORDER BY a.published_date DESC`, ...params);
 }
 
-function evidenceFor(actionIds: number[]) {
+export function evidenceFor(actionIds: number[]) {
   if (actionIds.length === 0) return new Map<number, unknown[]>();
   const placeholders = actionIds.map(() => '?').join(',');
   const rows = all(`

@@ -28,6 +28,25 @@ export function initSchema() {
   db.exec(schema);
 }
 
+/** Idempotent runtime migrations for databases created before a column/table existed. */
+export function ensureMigrations() {
+  db.exec(`CREATE TABLE IF NOT EXISTS otp_codes (
+    id INTEGER PRIMARY KEY,
+    phone TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    consumed_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  db.exec('CREATE INDEX IF NOT EXISTS idx_otp_phone ON otp_codes(phone)');
+  const userCols = db.prepare('PRAGMA table_info(users)').all() as { name: string }[];
+  if (!userCols.some((c) => c.name === 'phone')) {
+    db.exec('ALTER TABLE users ADD COLUMN phone TEXT');
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone ON users(phone)');
+  }
+}
+
 export function nowISO() {
   return new Date().toISOString();
 }

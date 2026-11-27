@@ -313,3 +313,74 @@ describe('data-quality guardrails', () => {
     expect(flat).toMatch(/no ethylene oxide|cleared|found no ethylene oxide/i);
   });
 });
+
+describe('mobile OTP sign-in', () => {
+  it('sends an OTP (console provider returns it in dev mode) and signs the user in', async () => {
+    const req = await request(app).post('/api/auth/otp/request').send({ phone: '9876543210' });
+    expect(req.status).toBe(200);
+    expect(req.body.dev_mode).toBe(true);
+    expect(req.body.dev_otp).toMatch(/^\d{6}$/);
+
+    const ok = await request(app).post('/api/auth/otp/verify').send({ phone: '9876543210', code: req.body.dev_otp });
+    expect(ok.status).toBe(200);
+    expect(ok.body.token).toBeTruthy();
+    expect(ok.body.user.phone).toBe('9876543210');
+    expect(ok.body.user.displayName).toContain('+91');
+
+    // session works
+    const me = await request(app).get('/api/auth/me').set('Authorization', `Bearer ${ok.body.token}`);
+    expect(me.status).toBe(200);
+    expect(me.body.user.phone).toBe('9876543210');
+  });
+
+  it('rejects invalid numbers and wrong codes', async () => {
+    const bad = await request(app).post('/api/auth/otp/request').send({ phone: '12345' });
+    expect(bad.status).toBe(400);
+
+    const req = await request(app).post('/api/auth/otp/request').send({ phone: '+91 9812345678' });
+    expect(req.status).toBe(200);
+    const wrong = await request(app).post('/api/auth/otp/verify').send({ phone: '9812345678', code: '000000' });
+    expect(wrong.status).toBe(401);
+    expect(wrong.body.error).toBe('invalid_otp');
+  });
+
+  it('reuses the same account on repeat sign-ins', async () => {
+    const r1 = await request(app).post('/api/auth/otp/request').send({ phone: '9822222222' });
+    const s1 = await request(app).post('/api/auth/otp/verify').send({ phone: '9822222222', code: r1.body.dev_otp });
+    const r2 = await request(app).post('/api/auth/otp/request').send({ phone: '9822222222' });
+    const s2 = await request(app).post('/api/auth/otp/verify').send({ phone: '9822222222', code: r2.body.dev_otp });
+    expect(s2.body.user.id).toBe(s1.body.user.id);
+  });
+});
+
+describe('banned & flagged products', () => {
+  it('lists hard actions with linked products and current/historic split', async () => {
+    const res = await request(app).get('/api/flagged');
+    expect(res.status).toBe(200);
+    expect(res.body.counts.total_actions).toBeGreaterThan(5);
+
+    // Maggi 2015 ban is historic (resolved)
+    const maggi = res.body.actions.find((a: { title: string }) => /Maggi/i.test(a.title));
+    expect(maggi).toBeTruthy();
+    expect(maggi.is_current).toBe(false);
+    expect(maggi.linked_products.some((p: { slug: string }) => p.slug === 'maggi-2-minute-noodles')).toBe(true);
+
+    // US ranitidine withdrawal is current, with Zantac linked
+    const ran = res.body.actions.find((a: { title: string }) => /ranitidine/i.test(a.title) && a.action_type === 'withdrawal');
+    expect(ran).toBeTruthy();
+    expect(ran.is_current).toBe(true);
+
+    // ever-flagged product list includes the spice recalls
+    const flaggedProducts = res.body.products_ever_flagged.map((p: { slug: string }) => p.slug);
+    expect(flaggedProducts).toContain('everest-fish-curry-masala');
+    expect(res.body.note).toMatch(/historic actions/i);
+  });
+
+  it('serves public product and ingredient lists', async () => {
+    const products = await request(app).get('/api/products?category=food');
+    expect(products.status).toBe(200);
+    expect(products.body.products.length).toBeGreaterThan(20);
+    const ings = await request(app).get('/api/ingredients');
+    expect(ings.body.ingredients.length).toBeGreaterThan(20);
+  });
+});

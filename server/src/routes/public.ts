@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { all, get, run } from '../db/index.js';
 import { search } from '../lib/search.js';
-import { getProductReport, barcodeLookup, compareProducts, shapeAction } from '../lib/report.js';
+import { getProductReport, barcodeLookup, compareProducts, shapeAction, evidenceFor } from '../lib/report.js';
 import { asyncRoute, HttpError } from '../middleware/errors.js';
 
 export const publicRouter = Router();
@@ -167,3 +167,88 @@ publicRouter.post('/submissions', asyncRoute(async (req, res) => {
     id, `New ${submission_type} submission`);
   res.status(201).json({ id, status: 'new', message: 'Thank you. Submissions are reviewed by the TruthScan verification team before publication.' });
 }));
+
+// ── Public product & ingredient lists (sitemaps, demo snapshots, browse) ──
+
+publicRouter.get('/products', (req, res) => {
+  const category = req.query.category ? String(req.query.category) : null;
+  const rows = category
+    ? all(`SELECT p.id, p.slug, p.name, p.description, p.verification_status,
+               c.slug AS category_slug, c.name AS category_name, b.name AS brand_name, m.name AS manufacturer_name
+           FROM products p JOIN categories c ON c.id = p.category_id
+           LEFT JOIN brands b ON b.id = p.brand_id LEFT JOIN manufacturers m ON m.id = p.manufacturer_id
+           WHERE c.slug = ? ORDER BY p.name`, category)
+    : all(`SELECT p.id, p.slug, p.name, p.description, p.verification_status,
+               c.slug AS category_slug, c.name AS category_name, b.name AS brand_name, m.name AS manufacturer_name
+           FROM products p JOIN categories c ON c.id = p.category_id
+           LEFT JOIN brands b ON b.id = p.brand_id LEFT JOIN manufacturers m ON m.id = p.manufacturer_id
+           ORDER BY p.name`);
+  res.json({ products: rows, retrieved_at: '2026-11-27' });
+});
+
+publicRouter.get('/ingredients', (_req, res) => {
+  const rows = all(`SELECT id, slug, name, kind, e_number, ins_number, common_uses, plain_summary, verification_status
+                    FROM ingredients ORDER BY name`);
+  res.json({ ingredients: rows, retrieved_at: '2026-11-27' });
+});
+
+// ── Banned, recalled & alerted products ("banned any time") ────────────
+
+const HARD_ACTION_TYPES = ['ban', 'recall', 'withdrawal', 'not_approved', 'quality_alert'];
+
+publicRouter.get('/flagged', (_req, res) => {
+  const rows = all(`
+    SELECT a.id, a.action_type, a.title, a.summary, a.jurisdiction, a.scope_level,
+           a.effective_date, a.published_date, a.status, a.event_group,
+           r.short_name AS regulator, r.country_id AS regulator_country,
+           s.register_code AS source_code, s.title AS source_title, s.url AS source_url, s.source_type,
+           d.title AS doc_title, d.url AS doc_url, d.published_date AS doc_published
+    FROM regulatory_actions a
+    JOIN regulators r ON r.id = a.regulator_id
+    JOIN sources s ON s.id = a.source_id
+    LEFT JOIN source_documents d ON d.id = a.source_document_id
+    WHERE a.action_type IN (${HARD_ACTION_TYPES.map(() => '?').join(',')})
+    ORDER BY a.published_date DESC`, ...HARD_ACTION_TYPES);
+
+  const evMap = evidenceFor(rows.map(r => r.id as number));
+  const items = rows.map((a) => {
+    const shaped = shapeAction(a as never, evMap);
+    const linkedProducts = all(`
+      SELECT p.slug, p.name, c.name AS category_name, ap.variant_id
+      FROM affected_products ap JOIN products p ON p.id = ap.product_id JOIN categories c ON c.id = p.category_id
+      WHERE ap.action_id = ?`, a.id);
+    const linkedIngredients = all(`
+      SELECT i.slug, i.name FROM affected_ingredients ai JOIN ingredients i ON i.id = ai.ingredient_id
+      WHERE ai.action_id = ?`, a.id);
+    return {
+      ...shaped,
+      linked_products: linkedProducts,
+      linked_ingredients: linkedIngredients,
+      is_current: a.status === 'active' || a.status === 'proposed',
+    };
+  });
+
+  const productEverFlagged = all(`
+    SELECT DISTINCT p.slug, p.name, c.name AS category_name, p.description,
+      (SELECT COUNT(*) FROM affected_products ap JOIN regulatory_actions a2 ON a2.id = ap.action_id
+        WHERE ap.product_id = p.id AND a2.action_type IN (${HARD_ACTION_TYPES.map(() => '?').join(',')})) AS hard_action_count
+    FROM affected_products ap
+    JOIN regulatory_actions a ON a.id = ap.action_id
+    JOIN products p ON p.id = ap.product_id
+    JOIN categories c ON c.id = p.category_id
+    WHERE a.action_type IN (${HARD_ACTION_TYPES.map(() => '?').join(',')})
+    ORDER BY hard_action_count DESC, p.name`, ...HARD_ACTION_TYPES, ...HARD_ACTION_TYPES);
+
+  res.json({
+    actions: items,
+    products_ever_flagged: productEverFlagged,
+    counts: {
+      total_actions: items.length,
+      current: items.filter(i => i.is_current).length,
+      historic: items.filter(i => !i.is_current).length,
+      products_ever_flagged: productEverFlagged.length,
+    },
+    note: 'This page lists products that have been banned, recalled, withdrawn or flagged by a regulator at ANY time — including historic actions that were later resolved or set aside. A historic action describes a dated event, not the current status of the product. Always read the jurisdiction and dates.',
+    retrieved_at: '2026-11-27',
+  });
+});
