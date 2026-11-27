@@ -1,0 +1,229 @@
+{
+  "experiment": "truthscan-quantum-lab-qaoa-knapsack-v1",
+  "executed_at": "2026-11-27T05:51:19Z",
+  "problem": {
+    "name": "Evidence-review prioritisation under a fixed reviewer-hour budget",
+    "type": "0-1 knapsack (constrained selection)",
+    "objective": "maximise total review priority within budget B (operational workload criteria, NOT a safety score)",
+    "features": [
+      "incompleteness (w=0.35)",
+      "alert_relevance (w=0.30)",
+      "user_demand (w=0.20)",
+      "staleness (w=0.15)"
+    ],
+    "encoding": "penalised QUBO -> Ising via x_i=(1-z_i)/2; penalty P = sum(v)+1 enforces budget feasibility in the ground state"
+  },
+  "algorithm": {
+    "name": "QAOA",
+    "description": "QAOA (alternating cost/mixer layers) optimised with COBYLA on the PennyLane default.qubit state-vector simulator; final readout via 1024-shot sampling",
+    "layers_p": {
+      "A_toy_n4": 2,
+      "B_small_n8": 2,
+      "C_medium_n12": 1
+    }
+  },
+  "baseline": {
+    "description": "Greedy by value/weight ratio (no backfilling) and exact dynamic-programming optimum on integer costs"
+  },
+  "results": [
+    {
+      "instance": "A_toy_n4",
+      "note": "Toy instance, hand-checkable optimum.",
+      "n_items": 4,
+      "budget_hours": 3.0,
+      "budget": 3.0,
+      "values": [
+        7.6,
+        1.65,
+        6.0,
+        3.9
+      ],
+      "costs_hours": [
+        2.0,
+        1.0,
+        1.5,
+        1.0
+      ],
+      "exact_objective": 11.5,
+      "exact_selection": [
+        0,
+        3
+      ],
+      "greedy_objective": 9.9,
+      "greedy_selection": [
+        2,
+        3
+      ],
+      "greedy_gap_to_exact_pct": 13.91,
+      "qaoa_objective": 11.5,
+      "qaoa_gap_to_exact_pct": 0.0,
+      "qaoa_feasible": true,
+      "qubits": 4,
+      "circuit_depth": 32,
+      "num_gates": 56,
+      "gate_sizes": {
+        "1": 32,
+        "2": 24
+      },
+      "shots": 1024,
+      "p_layers": 2,
+      "qaoa_runtime_s": 0.45,
+      "feasible_sample_fraction": 0.55,
+      "seed": 11
+    },
+    {
+      "instance": "B_small_n8",
+      "note": "Small instance (seed 42). QAOA p=2.",
+      "n_items": 8,
+      "budget_hours": 6.0,
+      "budget": 6.0,
+      "values": [
+        6.789,
+        5.958,
+        3.931,
+        5.95,
+        4.738,
+        7.0,
+        4.308,
+        5.53
+      ],
+      "costs_hours": [
+        1.0,
+        1.0,
+        1.5,
+        1.0,
+        1.0,
+        1.5,
+        1.0,
+        2.0
+      ],
+      "exact_objective": 30.435,
+      "exact_selection": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ],
+      "greedy_objective": 30.435,
+      "greedy_selection": [
+        0,
+        1,
+        3,
+        4,
+        5
+      ],
+      "greedy_gap_to_exact_pct": 0.0,
+      "qaoa_objective": 30.005,
+      "qaoa_gap_to_exact_pct": 1.41,
+      "qaoa_feasible": true,
+      "qubits": 8,
+      "circuit_depth": 68,
+      "num_gates": 208,
+      "gate_sizes": {
+        "1": 96,
+        "2": 112
+      },
+      "shots": 1024,
+      "p_layers": 2,
+      "qaoa_runtime_s": 1.57,
+      "feasible_sample_fraction": 0.811,
+      "seed": 42
+    },
+    {
+      "instance": "C_medium_n12",
+      "note": "Medium instance (seed 7). QAOA p=1 to bound runtime.",
+      "n_items": 12,
+      "budget_hours": 9.0,
+      "budget": 9.0,
+      "values": [
+        6.768,
+        4.913,
+        5.216,
+        4.067,
+        8.592,
+        2.524,
+        3.979,
+        5.11,
+        2.304,
+        3.198,
+        5.868,
+        5.459
+      ],
+      "costs_hours": [
+        2.0,
+        2.5,
+        1.5,
+        2.0,
+        0.5,
+        1.5,
+        1.5,
+        1.0,
+        2.5,
+        1.5,
+        3.0,
+        2.0
+      ],
+      "exact_objective": 35.212,
+      "exact_selection": [
+        0,
+        2,
+        3,
+        4,
+        7,
+        11
+      ],
+      "greedy_objective": 35.124,
+      "greedy_selection": [
+        0,
+        2,
+        4,
+        6,
+        7,
+        11
+      ],
+      "greedy_gap_to_exact_pct": 0.25,
+      "qaoa_objective": 33.732,
+      "qaoa_gap_to_exact_pct": 4.2,
+      "qaoa_feasible": true,
+      "qubits": 12,
+      "circuit_depth": 66,
+      "num_gates": 234,
+      "gate_sizes": {
+        "1": 102,
+        "2": 132
+      },
+      "shots": 1024,
+      "p_layers": 1,
+      "qaoa_runtime_s": 1.36,
+      "feasible_sample_fraction": 0.229,
+      "seed": 7
+    }
+  ],
+  "metrics_summary": {
+    "total_runtime_s": 3.48,
+    "max_qubits": 12,
+    "shots_per_instance": 1024
+  },
+  "honest_conclusion": "At these instance sizes (n <= 12) the exact classical solver is optimal in milliseconds, greedy is a cheap near-optimal heuristic, and QAOA on a simulator is orders of magnitude slower with no accuracy advantage \u2014 a p=1/2 QAOA typically matches or trails greedy. No quantum advantage is demonstrated or claimed. The experiment validates the hybrid pipeline, the encoding and the reproducibility discipline; the production review-prioritisation workflow remains classical.",
+  "limitations": [
+    "Simulator execution only \u2014 default.qubit is a classical state-vector simulation, NOT quantum hardware.",
+    "Instance sizes are small (n <= 12): state-vector memory grows as 2^n; practical local limit ~20 qubits.",
+    "QAOA is heuristic and shot-noise sensitive; results vary with initial parameters and layer count p.",
+    "Priority features and weights are approved operational workload criteria \u2014 they are not product safety scores and must never be interpreted as such.",
+    "The exact solver already gives the optimum; QAOA is retained purely as a research comparison.",
+    "Quantum Lab output cannot create, confirm, downgrade or remove any regulatory finding (enforced by API design)."
+  ],
+  "reproducibility": {
+    "simulator": "PennyLane default.qubit (state-vector)",
+    "pennylane_version": "0.45.1",
+    "seeds": {
+      "A_toy_n4": 11,
+      "B_small_n8": 42,
+      "C_medium_n12": 7
+    },
+    "optimizer": "scipy COBYLA",
+    "shots": 1024,
+    "command": "python quantum/experiment.py"
+  }
+}

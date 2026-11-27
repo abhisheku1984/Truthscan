@@ -1,0 +1,32 @@
+# dependencies / builds
+node_modules/
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# database & env
+server/data/
+.env
+.env.local
+
+# python
+.venv/
+.venv-quantum/
+__pycache__/
+*.pyc
+
+# android (keep project source; ignore build outputs and synced web assets)
+web/android/.gradle/
+web/android/app/build/
+web/android/build/
+web/android/local.properties
+web/android/app/src/main/assets/public/
+*.keystore
+*.jks
+
+# os / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
